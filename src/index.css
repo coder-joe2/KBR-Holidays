@@ -1,1 +1,74 @@
 @import "tailwindcss";
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
+
+/* Page-level fade used when switching tabs */
+@keyframes kbr-page-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Cards and content rising gently into place */
+@keyframes kbr-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Photo swaps inside galleries */
+@keyframes kbr-photo-in {
+  from {
+    opacity: 0;
+    transform: scale(1.015);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.kbr-page-in {
+  animation: kbr-page-in 0.28s ease-out both;
+}
+
+.kbr-rise-in {
+  animation: kbr-rise-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kbr-photo-in {
+  animation: kbr-photo-in 0.32s ease-out both;
+}
+
+/* Respect the user's reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}

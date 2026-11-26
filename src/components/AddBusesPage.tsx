@@ -1,4 +1,5 @@
-import React, { useState, useRef } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { Plus, Trash2, Bus, Image as ImageIcon, Check, X, Upload, Layers, Loader2 } from 'lucide-react';
 
 export interface BusItem {
@@ -73,6 +74,24 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Lock background scrolling and allow Escape to close the add-bus modal
+  useEffect(() => {
+    if (!showAddModal) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowAddModal(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showAddModal]);
 
   // Reliable file change handler
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -229,12 +248,13 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {buses.map((bus) => {
+            {buses.map((bus, index) => {
               const photoCount = bus.photos?.length || 1;
               return (
                 <div
                   key={bus.id}
-                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col"
+                  style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}
+                  className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-shadow flex flex-col kbr-rise-in"
                 >
                   <div className="relative h-48 bg-slate-100 overflow-hidden">
                     <img
@@ -277,17 +297,27 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
       </div>
 
       {/* Modal - Multi-photo upload for 1, 4, 7+ photos per bus */}
-      {showAddModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
-          onClick={() => setShowAddModal(false)}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {showAddModal && (
+          <motion.div
+            key="add-bus-backdrop"
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+            onClick={() => setShowAddModal(false)}
           >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5">
@@ -496,9 +526,10 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

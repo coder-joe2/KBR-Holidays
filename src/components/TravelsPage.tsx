@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   Bus,
   Plus,
@@ -63,6 +64,38 @@ export const TravelsPage: React.FC<TravelsPageProps> = ({
     }
   };
 
+  // Lock background scrolling and add keyboard controls while the gallery is open
+  useEffect(() => {
+    if (!selectedBus) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setSelectedBus(null);
+      } else if (event.key === 'ArrowRight') {
+        setActivePhotoIndex((prev) =>
+          busPhotos.length > 1 ? (prev + 1) % busPhotos.length : prev
+        );
+      } else if (event.key === 'ArrowLeft') {
+        setActivePhotoIndex((prev) =>
+          busPhotos.length > 1
+            ? prev === 0
+              ? busPhotos.length - 1
+              : prev - 1
+            : prev
+        );
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [selectedBus, busPhotos.length]);
+
   return (
     <div className="w-full max-w-6xl mx-auto px-4 py-8">
       {/* Header */}
@@ -105,13 +138,14 @@ export const TravelsPage: React.FC<TravelsPageProps> = ({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {buses.map((bus) => {
+          {buses.map((bus, index) => {
             const photoCount = bus.photos?.length || 1;
             return (
               <div
                 key={bus.id}
                 onClick={() => handleOpenBus(bus)}
-                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group cursor-pointer"
+                style={{ animationDelay: `${Math.min(index * 55, 330)}ms` }}
+                className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col group cursor-pointer kbr-rise-in"
               >
                 {/* Bus Photo */}
                 <div className="relative h-56 sm:h-64 bg-slate-100 overflow-hidden">
@@ -157,17 +191,27 @@ export const TravelsPage: React.FC<TravelsPageProps> = ({
       )}
 
       {/* Bus Details & Photos Modal with Contact Us */}
-      {selectedBus && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/75 backdrop-blur-xs overflow-y-auto"
-          onClick={() => setSelectedBus(null)}
-        >
-          <div
-            className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden animate-in fade-in zoom-in-95 duration-150 my-auto flex flex-col max-h-[92vh]"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {selectedBus && (
+          <motion.div
+            key="bus-gallery-backdrop"
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/75 backdrop-blur-xs overflow-y-auto"
+            onClick={() => setSelectedBus(null)}
           >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-2xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto flex flex-col max-h-[92vh]"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Modal Header */}
             <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2.5">
@@ -199,9 +243,10 @@ export const TravelsPage: React.FC<TravelsPageProps> = ({
               <div>
                 <div className="relative h-64 sm:h-80 md:h-96 rounded-2xl overflow-hidden bg-slate-900 flex items-center justify-center shadow-inner">
                   <img
+                    key={busPhotos[activePhotoIndex]}
                     src={busPhotos[activePhotoIndex]}
                     alt={`${selectedBus.name} - Photo ${activePhotoIndex + 1}`}
-                    className="w-full h-full object-contain sm:object-cover"
+                    className="w-full h-full object-contain sm:object-cover kbr-photo-in"
                   />
 
                   {/* Left / Right arrows if multiple photos */}
@@ -348,9 +393,10 @@ export const TravelsPage: React.FC<TravelsPageProps> = ({
                 </div>
               </div>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

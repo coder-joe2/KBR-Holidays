@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -151,6 +152,24 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
 
   // Modal to show all booking dates when clicking "..." button
   const [showAllDatesModal, setShowAllDatesModal] = useState<boolean>(false);
+
+  // Lock background scrolling and allow Escape to close the dates modal
+  useEffect(() => {
+    if (!showAllDatesModal) return;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowAllDatesModal(false);
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showAllDatesModal]);
 
   // Requirement: Dynamically show booked months relative to currently viewed month.
   // 1. Viewing October -> shows October and next booking month (e.g. November or January), remaining in "..." button
@@ -376,7 +395,10 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
         </div>
 
         {/* Calendar Days 7-Column Grid */}
-        <div className="grid grid-cols-7 border-collapse bg-white">
+        <div
+          key={`${viewYear}-${viewMonth}`}
+          className="grid grid-cols-7 border-collapse bg-white kbr-page-in"
+        >
           {Array.from({ length: totalGridCells }).map((_, index) => {
             const dayNumber = index - firstDayOfWeek + 1;
             const isDayInCurrentMonth = dayNumber >= 1 && dayNumber <= daysInMonth;
@@ -484,9 +506,25 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
       </div>
 
       {/* All Booking Dates Modal - Opens when clicking "..." button */}
-      {showAllDatesModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200">
+      <AnimatePresence>
+        {showAllDatesModal && (
+          <motion.div
+            key="all-dates-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            onClick={() => setShowAllDatesModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, y: 24, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 16, scale: 0.98 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200"
+              onClick={(e) => e.stopPropagation()}
+            >
             {/* Modal Header */}
             <div className="flex items-center justify-between px-5 py-4 bg-slate-900 text-white border-b border-slate-800">
               <div className="flex items-center gap-2.5">
@@ -619,9 +657,10 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
                 Close
               </button>
             </div>
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 };

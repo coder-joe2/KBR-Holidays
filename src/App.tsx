@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { db, auth } from './firebase'; 
 import {
   Calendar as CalendarIcon,
@@ -25,6 +25,7 @@ import {
   orderBy,
 } from 'firebase/firestore';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { AnimatePresence, motion } from 'motion/react';
 import KbrLogo from './components/KbrLogo';
 import WallCalendar from './components/WallCalendar';
 import ContactBar, { INSTAGRAM_URL, CONTACT_NUMBERS } from './components/ContactBar';
@@ -42,6 +43,10 @@ const ADMIN_PASSWORD = 'KBR@123';
 const DEFAULT_BUSES: BusItem[] = [];
 
 const DEFAULT_BOOKINGS: Record<string, string[]> = {};
+
+// Home hero video (KBR bus fleet at night) served from /public/assets/aistudio
+const HOME_HERO_VIDEO = `${import.meta.env.BASE_URL}assets/aistudio/kbr_fleet_night.mp4`;
+const HOME_HERO_POSTER = `${import.meta.env.BASE_URL}assets/aistudio/kbr_fleet_night_poster.jpg`;
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<'home' | 'travels' | 'add-buses' | 'booking' | 'calendar' | 'login'>('home');
@@ -84,6 +89,64 @@ export default function App() {
     return DEFAULT_BUSES;
   });
   const [isLoading, setIsLoading] = useState(true);
+  const homeVideoRef = useRef<HTMLVideoElement | null>(null);
+
+  // Force the home hero video to autoplay (muted + inline) on every visit to Home
+  useEffect(() => {
+    const video = homeVideoRef.current;
+    if (!video) return;
+
+    video.muted = true;
+    video.defaultMuted = true;
+
+    const tryPlay = () => {
+      const playPromise = video.play();
+      if (playPromise && typeof playPromise.catch === 'function') {
+        playPromise.catch(() => {
+          /* Browser may still block autoplay; the video resumes on the next canplay/visibility event */
+        });
+      }
+    };
+
+    tryPlay();
+    video.addEventListener('canplay', tryPlay);
+    video.addEventListener('loadeddata', tryPlay);
+    document.addEventListener('visibilitychange', tryPlay);
+
+    return () => {
+      video.removeEventListener('canplay', tryPlay);
+      video.removeEventListener('loadeddata', tryPlay);
+      document.removeEventListener('visibilitychange', tryPlay);
+    };
+  }, [activeTab, isLoading]);
+
+  // Close the drawer / contact modal with Escape
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsMenuOpen(false);
+        setShowContactModal(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  // Prevent the page behind an overlay from scrolling
+  useEffect(() => {
+    const previousOverflow = document.body.style.overflow;
+    if (isMenuOpen || showContactModal) {
+      document.body.style.overflow = 'hidden';
+    }
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isMenuOpen, showContactModal]);
+
+  // Start every page at the top
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [activeTab]);
 
   // Listen for Firebase Auth state changes
   useEffect(() => {
@@ -396,15 +459,28 @@ export default function App() {
       </header>
 
       {/* Slide-out Hamburger Drawer */}
-      {isMenuOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs transition-opacity"
-          onClick={() => setIsMenuOpen(false)}
-        >
-          <div
-            className="fixed top-0 left-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-2xl flex flex-col z-50 animate-in slide-in-from-left duration-200"
+      <AnimatePresence>
+        {isMenuOpen && (
+          <motion.div
+            key="menu-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs"
+            onClick={() => setIsMenuOpen(false)}
+          />
+        )}
+        {isMenuOpen && (
+          <motion.div
+            key="menu-panel"
+            role="dialog"
+            aria-modal="true"
+            initial={{ x: '-100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '-100%' }}
+            transition={{ type: 'tween', duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+            className="fixed top-0 left-0 bottom-0 w-72 max-w-[85vw] bg-white shadow-2xl flex flex-col z-50"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Drawer Header */}
@@ -584,63 +660,101 @@ export default function App() {
                 )}
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Main Content Area */}
-      <main className="flex-1 flex flex-col justify-center">
+      <main
+        key={isLoading ? 'loading' : activeTab}
+        className="flex-1 flex flex-col justify-center kbr-page-in"
+      >
         {isLoading ? (
           <div className="flex-1 flex flex-col items-center justify-center px-4 py-16">
             <div className="w-10 h-10 border-4 border-blue-600 border-t-transparent rounded-full animate-spin mb-4" />
             <span className="text-sm font-medium text-slate-500">Loading KBR Holidays...</span>
           </div>
         ) : activeTab === 'home' ? (
-          /* Empty / Clean Minimal Home as explicitly requested ("Home : Empty ya erukkatu") */
-          <div className="flex-1 flex flex-col items-center justify-center px-4 py-10 sm:py-16 text-center max-w-3xl mx-auto w-full">
-            {/* Admin Badge if logged in as Admin */}
-            {currentUser?.role === 'admin' && (
-              <div className="mb-4 inline-flex items-center gap-2 px-4 py-1.5 bg-amber-50 border border-amber-300 text-amber-900 rounded-full text-xs font-bold shadow-xs">
-                <ShieldCheck className="w-4 h-4 text-amber-600" />
-                <span>Admin Session Active · KBR Holidays</span>
+          /* Home: live bus-fleet video behind the logo, fading into white at the bottom */
+          <div className="flex-1 flex flex-col bg-white">
+            <div className="relative w-full flex-1 flex flex-col overflow-hidden bg-white min-h-[600px] sm:min-h-[680px]">
+              {/* Auto-playing, looping, muted background video */}
+              <video
+                ref={homeVideoRef}
+                src={HOME_HERO_VIDEO}
+                poster={HOME_HERO_POSTER}
+                className="absolute inset-0 w-full h-full object-cover"
+                style={{
+                  WebkitMaskImage:
+                    'linear-gradient(to bottom, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 90%)',
+                  maskImage:
+                    'linear-gradient(to bottom, rgba(0,0,0,1) 58%, rgba(0,0,0,0) 90%)',
+                }}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                disablePictureInPicture
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+
+              {/* Gentle tint so the white logo and text stay crisp over the sky */}
+              <div
+                className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/45 via-slate-950/10 to-transparent"
+                aria-hidden="true"
+              />
+
+              {/* Brand content over the video */}
+              <div className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 pt-10 pb-4 text-center">
+                {/* Admin Badge if logged in as Admin */}
+                {currentUser?.role === 'admin' && (
+                  <div className="mb-4 inline-flex items-center gap-2 px-4 py-1.5 bg-slate-950/50 backdrop-blur-sm border border-amber-300/60 text-amber-200 rounded-full text-xs font-bold shadow-sm">
+                    <ShieldCheck className="w-4 h-4 text-amber-400" />
+                    <span>Admin Session Active · KBR Holidays</span>
+                  </div>
+                )}
+
+                <div className="transform hover:scale-[1.02] transition-transform duration-300">
+                  <KbrLogo size="clamp(190px, 34vw, 280px)" className="drop-shadow-2xl" />
+                </div>
+
+                <h1 className="mt-4 text-2xl sm:text-3xl md:text-4xl font-extrabold text-white tracking-tight drop-shadow-lg">
+                  KBR Holidays
+                </h1>
+
+                <p className="text-sm sm:text-base text-white/90 mt-2 font-medium italic drop-shadow">
+                  Journey Beyond Dreams
+                </p>
               </div>
-            )}
 
-            <div className="mb-6 transform hover:scale-[1.02] transition-transform duration-300">
-              <KbrLogo size={290} />
-            </div>
-
-            <h1 className="text-2xl sm:text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
-              KBR Holidays
-            </h1>
-
-            <p className="text-sm sm:text-base text-slate-600 mt-2 font-medium italic">
-              Journey Beyond Dreams
-            </p>
-
-            {/* Business Information Section */}
-            <div className="mt-8 pt-6 border-t border-slate-200/80 w-full max-w-lg flex flex-col items-center gap-2 text-center">
-              <span className="text-xs uppercase tracking-widest text-slate-500 font-bold">
-                Business
-              </span>
-              <span className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-wider uppercase">
-                TOUR AGENCY
-              </span>
-              <span className="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-0.5 rounded-full">
-                Trusted &amp; Verified Travel Partner
-              </span>
-              <div className="text-xs sm:text-sm font-bold text-slate-800 tracking-wider mt-1">
-                COLLEGE || SCHOOL || FAMILY
-              </div>
-              <div className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
-                <span>CORPORATE Tours contact </span>
-                <span className="font-mono font-bold text-blue-700">
-                  <a href="tel:9025022792" className="hover:underline">9025022792</a>
-                  {', '}
-                  <a href="tel:9080439187" className="hover:underline">9080439187</a>
-                  {', '}
-                  <a href="tel:8925389065" className="hover:underline">8925389065</a>
-                </span>
+              {/* Business Information Section sitting on the white fade */}
+              <div className="relative z-10 px-4 pb-7 sm:pb-8">
+                <div className="max-w-3xl mx-auto flex flex-col items-center gap-2 text-center">
+                  <span className="text-xs uppercase tracking-widest text-slate-600 font-bold">
+                    Business
+                  </span>
+                  <span className="text-lg sm:text-xl font-extrabold text-slate-900 tracking-wider uppercase">
+                    TOUR AGENCY
+                  </span>
+                  <span className="text-xs sm:text-sm font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-0.5 rounded-full">
+                    Trusted &amp; Verified Travel Partner
+                  </span>
+                  <div className="text-xs sm:text-sm font-bold text-slate-800 tracking-wider mt-1">
+                    COLLEGE || SCHOOL || FAMILY
+                  </div>
+                  <div className="text-xs sm:text-sm font-semibold text-slate-800 mt-0.5">
+                    <span>CORPORATE Tours contact </span>
+                    <span className="font-mono font-bold text-blue-700">
+                      <a href="tel:9025022792" className="hover:underline">9025022792</a>
+                      {', '}
+                      <a href="tel:9080439187" className="hover:underline">9080439187</a>
+                      {', '}
+                      <a href="tel:8925389065" className="hover:underline">8925389065</a>
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -717,17 +831,30 @@ export default function App() {
       </footer>
 
       {/* Contact Modal */}
-      {showContactModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-          onClick={() => setShowContactModal(false)}
-        >
-          <div
-            className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {showContactModal && (
+          <motion.div
+            key="contact-modal"
+            role="dialog"
+            aria-modal="true"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.22, ease: 'easeOut' }}
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+            onClick={() => {
+              setShowContactModal(false);
+              setSelectedBusName(null);
+            }}
           >
+            <motion.div
+              initial={{ opacity: 0, y: 18, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.98 }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full max-w-lg bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden"
+              onClick={(e) => e.stopPropagation()}
+            >
             <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200 bg-slate-50">
               <div className="flex items-center gap-2">
                 <KbrLogo size={28} />
@@ -752,9 +879,10 @@ export default function App() {
             </div>
 
             <ContactBar />
-          </div>
-        </div>
-      )}
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

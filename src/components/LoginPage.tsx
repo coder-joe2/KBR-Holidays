@@ -201,7 +201,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-blue-50/20 to-slate-100 flex flex-col justify-between text-slate-800">
+    <div className="min-h-screen bg-gradient-to-b from-slate-50 via-blue-50/20 to-slate-100 flex flex-col justify-between text-slate-800 kbr-page-in">
       {/* Top Header Bar */}
       <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200 px-4 py-3 flex items-center justify-between">
         <button
@@ -225,7 +225,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       <div className="w-full max-w-md mx-auto px-4 py-6 sm:py-8 flex-1 flex flex-col justify-center">
         {/* VIEW 1: LOGIN PAGE */}
         {viewMode === 'login' ? (
-          <div>
+          <div key="login-view" className="kbr-page-in">
             {/* Center Logo with Gold Ring & Star Badge */}
             <div className="flex flex-col items-center mb-6">
               <div className="relative inline-block mb-3">
@@ -433,7 +433,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           </div>
         ) : (
           /* VIEW 2: CREATE ACCOUNT PAGE (Only Email and Password + Google Register) */
-          <div>
+          <div key="signup-view" className="kbr-page-in">
             {/* Center Logo */}
             <div className="flex flex-col items-center mb-6">
               <div className="mb-2">
