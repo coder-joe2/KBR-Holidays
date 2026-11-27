@@ -45,6 +45,29 @@
   }
 }
 
+/* Directional slide used when swiping between calendar months */
+@keyframes kbr-slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes kbr-slide-in-left {
+  from {
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
 .kbr-page-in {
   animation: kbr-page-in 0.28s ease-out both;
 }
@@ -55,6 +78,14 @@
 
 .kbr-photo-in {
   animation: kbr-photo-in 0.32s ease-out both;
+}
+
+.kbr-slide-in-right {
+  animation: kbr-slide-in-right 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.kbr-slide-in-left {
+  animation: kbr-slide-in-left 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 /* Respect the user's reduced-motion preference */

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { Plus, Trash2, Bus, Image as ImageIcon, Check, X, Upload, Layers, Loader2 } from 'lucide-react';
 
@@ -15,6 +16,7 @@ interface AddBusesPageProps {
   onAddBus: (bus: Omit<BusItem, 'id' | 'createdAt'>) => void;
   onDeleteBus: (id: string) => void;
   onGoToTravels?: () => void;
+  isActive?: boolean;
 }
 
 // Client-side image compression to prevent localStorage quota errors
@@ -65,6 +67,7 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
   onAddBus,
   onDeleteBus,
   onGoToTravels,
+  isActive = true,
 }) => {
   const [showAddModal, setShowAddModal] = useState(false);
   const [busName, setBusName] = useState('');
@@ -92,6 +95,11 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showAddModal]);
+
+  // Close the add-bus overlay when the user routes away from this page.
+  useEffect(() => {
+    if (!isActive) setShowAddModal(false);
+  }, [isActive]);
 
   // Reliable file change handler
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -297,8 +305,9 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
       </div>
 
       {/* Modal - Multi-photo upload for 1, 4, 7+ photos per bus */}
-      <AnimatePresence>
-        {showAddModal && (
+      {createPortal(
+        <AnimatePresence>
+          {showAddModal && (
           <motion.div
             key="add-bus-backdrop"
             role="dialog"
@@ -307,7 +316,8 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+            className="fixed inset-0 z-50 flex items-start justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs overflow-y-auto"
+            style={{ paddingTop: 'calc(var(--kbr-header-h, 3.5rem) + 1rem)' }}
             onClick={() => setShowAddModal(false)}
           >
             <motion.div
@@ -315,11 +325,12 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 16, scale: 0.98 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden my-auto"
+              className="w-full max-w-lg bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col"
+              style={{ maxHeight: 'calc(100dvh - var(--kbr-header-h, 3.5rem) - 2rem)' }}
               onClick={(e) => e.stopPropagation()}
             >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 bg-slate-50 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-blue-600 text-white flex items-center justify-center">
                   <Plus className="w-4 h-4 stroke-[3]" />
@@ -337,14 +348,14 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
               <button
                 onClick={() => setShowAddModal(false)}
                 aria-label="Close"
-                className="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
+                className="shrink-0 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg transition-colors cursor-pointer"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Modal Body */}
-            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 max-h-[80vh] overflow-y-auto">
+            <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-4 flex-1 min-h-0 overflow-y-auto">
               {error && (
                 <div className="p-3 bg-red-50 border border-red-200 rounded-xl text-xs text-red-700">
                   {error}
@@ -528,8 +539,10 @@ export const AddBusesPage: React.FC<AddBusesPageProps> = ({
             </form>
             </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 };

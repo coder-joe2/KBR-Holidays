@@ -7,12 +7,15 @@ interface AdminBookingPageProps {
   buses: BusItem[];
   busBookings: Record<string, string[]>;
   onToggleDateBooking: (busId: string, dateStr: string) => void;
+  /** False while another routed page is visible. */
+  isActive?: boolean;
 }
 
 export const AdminBookingPage: React.FC<AdminBookingPageProps> = ({
   buses,
   busBookings,
   onToggleDateBooking,
+  isActive = true,
 }) => {
   const [selectedBus, setSelectedBus] = useState<BusItem | null>(null);
 
@@ -23,6 +26,7 @@ export const AdminBookingPage: React.FC<AdminBookingPageProps> = ({
         busName={selectedBus.name}
         bookedDates={bookedDates}
         isAdminMode={true}
+        isActive={isActive}
         onToggleDateBooking={(dateStr) => onToggleDateBooking(selectedBus.id, dateStr)}
         onBack={() => setSelectedBus(null)}
       />

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   ChevronLeft,
@@ -12,6 +13,7 @@ import {
   X,
   ExternalLink,
 } from 'lucide-react';
+import { useSwipe } from '../hooks/useSwipe';
 
 interface WallCalendarProps {
   busName?: string;
@@ -20,6 +22,8 @@ interface WallCalendarProps {
   onToggleDateBooking?: (dateStr: string) => void;
   onBack?: () => void;
   onContactClick?: () => void;
+  /** False while another routed page is visible; keeps hidden overlays tidy. */
+  isActive?: boolean;
 }
 
 const MONTH_NAMES = [
@@ -53,6 +57,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
   isAdminMode = false,
   onToggleDateBooking,
   onBack,
+  isActive = true,
 }) => {
   // Real live current date
   const today = new Date();
@@ -64,32 +69,47 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
   const [viewDate, setViewDate] = useState<Date>(
     new Date(currentYearNumber, currentMonthIndex, 1)
   );
+  const [monthDirection, setMonthDirection] = useState<'next' | 'prev'>('next');
 
   const viewMonth = viewDate.getMonth();
   const viewYear = viewDate.getFullYear();
 
+  // Move to a month and remember the direction so the grid can slide in smoothly.
+  const setMonthSmoothly = (nextDate: Date) => {
+    const nextIndex = nextDate.getFullYear() * 12 + nextDate.getMonth();
+    const currentIndex = viewYear * 12 + viewMonth;
+    setMonthDirection(nextIndex >= currentIndex ? 'next' : 'prev');
+    setViewDate(nextDate);
+  };
+
   // Navigation handlers
   const handlePrevMonth = () => {
-    setViewDate(new Date(viewYear, viewMonth - 1, 1));
+    setMonthSmoothly(new Date(viewYear, viewMonth - 1, 1));
   };
 
   const handleNextMonth = () => {
-    setViewDate(new Date(viewYear, viewMonth + 1, 1));
+    setMonthSmoothly(new Date(viewYear, viewMonth + 1, 1));
   };
 
   const handleJumpToToday = () => {
-    setViewDate(new Date(currentYearNumber, currentMonthIndex, 1));
+    setMonthSmoothly(new Date(currentYearNumber, currentMonthIndex, 1));
   };
 
   const handleYearChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newYear = parseInt(e.target.value, 10);
-    setViewDate(new Date(newYear, viewMonth, 1));
+    setMonthSmoothly(new Date(newYear, viewMonth, 1));
   };
 
   const handleMonthChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newMonth = parseInt(e.target.value, 10);
-    setViewDate(new Date(viewYear, newMonth, 1));
+    setMonthSmoothly(new Date(viewYear, newMonth, 1));
   };
+
+  // Swipe left/right across the calendar to change months.
+  const { onTouchStart, onTouchEnd, onTouchCancel, didSwipe } = useSwipe(
+    handleNextMonth,
+    handlePrevMonth
+  );
 
   // Calendar calculations
   const firstDayOfWeek = new Date(viewYear, viewMonth, 1).getDay();
@@ -170,6 +190,11 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
       window.removeEventListener('keydown', onKeyDown);
     };
   }, [showAllDatesModal]);
+
+  // Close the dates overlay when the user routes away from Calendar.
+  useEffect(() => {
+    if (!isActive) setShowAllDatesModal(false);
+  }, [isActive]);
 
   // Requirement: Dynamically show booked months relative to currently viewed month.
   // 1. Viewing October -> shows October and next booking month (e.g. November or January), remaining in "..." button
@@ -300,7 +325,18 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
       </div>
 
       {/* Main Wall Calendar Card */}
-      <div className="bg-white rounded-xl shadow-xl border border-slate-300 overflow-hidden print:shadow-none print:border-none">
+      <div
+        className="bg-white rounded-xl shadow-xl border border-slate-300 overflow-hidden print:shadow-none print:border-none touch-pan-y select-none"
+        onTouchStart={onTouchStart}
+        onTouchEnd={onTouchEnd}
+        onTouchCancel={onTouchCancel}
+        onClickCapture={(event) => {
+          if (didSwipe()) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
+        }}
+      >
         {/* Clean Blue Header Banner */}
         <div className="bg-[#2B579A] text-white px-4 py-3 sm:py-3.5 text-center relative border-b-2 border-[#1E3F70]">
           <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold tracking-tight select-none uppercase">
@@ -329,7 +365,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
                   <button
                     key={`${item.year}-${item.monthIndex}`}
                     type="button"
-                    onClick={() => setViewDate(new Date(item.year, item.monthIndex, 1))}
+                    onClick={() => setMonthSmoothly(new Date(item.year, item.monthIndex, 1))}
                     className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                       isSelected
                         ? 'bg-rose-600 text-white shadow-sm ring-2 ring-rose-400'
@@ -397,7 +433,9 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
         {/* Calendar Days 7-Column Grid */}
         <div
           key={`${viewYear}-${viewMonth}`}
-          className="grid grid-cols-7 border-collapse bg-white kbr-page-in"
+          className={`grid grid-cols-7 border-collapse bg-white ${
+            monthDirection === 'next' ? 'kbr-slide-in-right' : 'kbr-slide-in-left'
+          }`}
         >
           {Array.from({ length: totalGridCells }).map((_, index) => {
             const dayNumber = index - firstDayOfWeek + 1;
@@ -506,15 +544,17 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
       </div>
 
       {/* All Booking Dates Modal - Opens when clicking "..." button */}
-      <AnimatePresence>
-        {showAllDatesModal && (
+      {createPortal(
+        <AnimatePresence>
+          {showAllDatesModal && (
           <motion.div
             key="all-dates-backdrop"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.22, ease: 'easeOut' }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4"
+            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-start justify-center p-3 sm:p-4"
+            style={{ paddingTop: 'calc(var(--kbr-header-h, 3.5rem) + 1rem)' }}
             onClick={() => setShowAllDatesModal(false)}
           >
             <motion.div
@@ -522,11 +562,12 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 16, scale: 0.98 }}
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-              className="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] overflow-hidden flex flex-col shadow-2xl border border-slate-200"
+              className="bg-white rounded-2xl max-w-2xl w-full overflow-hidden flex flex-col shadow-2xl border border-slate-200"
+              style={{ maxHeight: 'calc(100dvh - var(--kbr-header-h, 3.5rem) - 2rem)' }}
               onClick={(e) => e.stopPropagation()}
             >
             {/* Modal Header */}
-            <div className="flex items-center justify-between px-5 py-4 bg-slate-900 text-white border-b border-slate-800">
+            <div className="flex items-center justify-between px-5 py-4 bg-slate-900 text-white border-b border-slate-800 shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-rose-600/30 flex items-center justify-center text-rose-400 border border-rose-500/40">
                   <CalendarIcon className="w-4 h-4" />
@@ -544,7 +585,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
               <button
                 type="button"
                 onClick={() => setShowAllDatesModal(false)}
-                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
+                className="shrink-0 p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
                 aria-label="Close"
               >
                 <X className="w-5 h-5" />
@@ -552,7 +593,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
             </div>
 
             {/* Modal Body: Grouped by Month */}
-            <div className="p-4 sm:p-5 overflow-y-auto space-y-4">
+            <div className="p-4 sm:p-5 overflow-y-auto min-h-0 space-y-4">
               <div className="flex items-center justify-between text-xs text-slate-500 border-b border-slate-100 pb-2">
                 <span>
                   Total{' '}
@@ -595,7 +636,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
                       <button
                         type="button"
                         onClick={() => {
-                          setViewDate(new Date(item.year, item.monthIndex, 1));
+                          setMonthSmoothly(new Date(item.year, item.monthIndex, 1));
                           setShowAllDatesModal(false);
                         }}
                         className="text-xs font-bold px-2.5 py-1 bg-white hover:bg-slate-100 active:scale-95 text-slate-700 hover:text-slate-900 rounded-lg border border-slate-300 shadow-2xs transition-all cursor-pointer flex items-center gap-1"
@@ -618,7 +659,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
                             key={dateStr}
                             type="button"
                             onClick={() => {
-                              setViewDate(new Date(item.year, item.monthIndex, 1));
+                              setMonthSmoothly(new Date(item.year, item.monthIndex, 1));
                               setShowAllDatesModal(false);
                             }}
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:border-rose-400 hover:bg-rose-100/60 text-slate-800 text-xs font-medium transition-all shadow-2xs cursor-pointer group"
@@ -645,7 +686,7 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
             </div>
 
             {/* Modal Footer */}
-            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between">
+            <div className="px-5 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between shrink-0">
               <span className="text-xs text-slate-500">
                 Click any date or month to view on calendar
               </span>
@@ -659,8 +700,10 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
             </div>
             </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>,
+        document.body
+      )}
     </div>
   );
 };
