@@ -541,6 +541,17 @@ export const WallCalendar: React.FC<WallCalendarProps> = ({
             </span>
           </div>
         </div>
+
+        {/* Inline Availability Disclaimer */}
+        {!isAdminMode && (
+          <div className="border-t border-slate-200 bg-slate-50/70 px-4 py-2.5 text-center">
+            <p className="text-[11px] sm:text-xs leading-relaxed text-slate-500">
+              <span className="font-semibold text-slate-600">Note:</span> Availability shown is
+              indicative only. Please call or WhatsApp KBR Holidays to confirm your dates and
+              finalize booking.
+            </p>
+          </div>
+        )}
       </div>
 
       {/* All Booking Dates Modal - Opens when clicking "..." button */}

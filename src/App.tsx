@@ -35,6 +35,7 @@ import TravelsPage from './components/TravelsPage';
 import BusViewPage from './components/BusViewPage';
 import HomePage from './components/HomePage';
 import AdminBookingPage from './components/AdminBookingPage';
+import LegalModal, { type LegalModalType } from './components/LegalModal';
 import { parseRoute, useAppRouter } from './router';
 import type { AppUser } from './types';
 
@@ -53,6 +54,7 @@ export default function App() {
   const route = parseRoute(current.path);
 
   const [showContactModal, setShowContactModal] = useState<boolean>(false);
+  const [activeLegalModal, setActiveLegalModal] = useState<LegalModalType>(null);
   const [selectedBusName, setSelectedBusName] = useState<string | null>(null);
   const [isMenuOpen, setIsMenuOpen] = useState<boolean>(false);
   const [currentUser, setCurrentUser] = useState<AppUser | null>(() => {
@@ -95,15 +97,17 @@ export default function App() {
   useEffect(() => {
     setIsMenuOpen(false);
     setShowContactModal(false);
+    setActiveLegalModal(null);
     setSelectedBusName(null);
   }, [current.id]);
 
-  // Close the drawer / contact modal with Escape
+  // Close the drawer / contact / legal modals with Escape
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         setIsMenuOpen(false);
         setShowContactModal(false);
+        setActiveLegalModal(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -112,13 +116,13 @@ export default function App() {
 
   // Prevent the page behind an overlay from scrolling
   useEffect(() => {
-    if (!isMenuOpen && !showContactModal) return;
+    if (!isMenuOpen && !showContactModal && !activeLegalModal) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = previousOverflow;
     };
-  }, [isMenuOpen, showContactModal]);
+  }, [isMenuOpen, showContactModal, activeLegalModal]);
 
   // Keep --kbr-header-h in sync so overlays can sit below the sticky header
   // even when the navigation wraps onto extra lines.
@@ -799,7 +803,7 @@ export default function App() {
         <footer className="bg-white border-t border-slate-200 py-4 px-4 text-center text-xs text-slate-500">
           <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>© {new Date().getFullYear()} KBR Holidays. All rights reserved.</span>
-            <div className="flex items-center gap-4">
+            <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:gap-x-4">
               <a href={`tel:${CONTACT_NUMBERS[0].raw}`} className="hover:text-slate-800 transition-colors">
                 Call Support
               </a>
@@ -812,10 +816,29 @@ export default function App() {
               >
                 @kbr__holidays
               </a>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal('privacy')}
+                className="hover:text-blue-700 transition-colors cursor-pointer"
+              >
+                Privacy Policy
+              </button>
+              <span aria-hidden="true">·</span>
+              <button
+                type="button"
+                onClick={() => setActiveLegalModal('disclaimer')}
+                className="hover:text-blue-700 transition-colors cursor-pointer"
+              >
+                Disclaimer
+              </button>
             </div>
           </div>
         </footer>
       </div>
+
+      {/* Privacy Policy / Availability Disclaimer Modal */}
+      <LegalModal type={activeLegalModal} onClose={() => setActiveLegalModal(null)} />
 
       {/* Contact Modal */}
       <AnimatePresence>
